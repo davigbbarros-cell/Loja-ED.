@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Loja ED - App Permanente</title>
+    <style>
+        :root { --p: #ff9f43; --s: #ee5253; --g: #10ac84; --d: #2d3436; --bg: #fff; }
+        body { font-family: sans-serif; margin: 0; background: var(--bg); color: var(--d); -webkit-tap-highlight-color: transparent; }
+        .app { max-width: 480px; margin: auto; min-height: 100vh; position: relative; }
+        
+        /* Header */
+        header { background: var(--p); color: #fff; padding: 25px; text-align: center; border-radius: 0 0 25px 25px; }
+        
+        /* Lista */
+        .content { padding: 15px; }
+        .card { display: flex; align-items: center; padding: 10px; border: 1px solid #eee; border-radius: 15px; margin-bottom: 10px; cursor: pointer; box-shadow: 0 2px 5px #0001; }
+        .card img { width: 70px; height: 70px; border-radius: 10px; object-fit: cover; margin-right: 15px; }
+        .card h3 { margin: 0; font-size: 1rem; }
+        .card p { margin: 5px 0 0; color: var(--g); font-weight: bold; }
+
+        /* Telas */
+        .screen { display: none; padding: 20px; animation: fadeIn 0.2s; }
+        .active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Detalhes */
+        .big-img { width: 100%; height: 250px; border-radius: 20px; object-fit: cover; }
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-p { background: var(--p); color: #fff; }
+        .btn-s { background: #f1f2f6; color: #57606f; }
+        
+        .cart-float { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 400px; background: var(--d); color: #fff; border-radius: 50px; padding: 15px; text-align: center; font-weight: bold; box-shadow: 0 5px 15px #0003; }
+    </style>
+</head>
+<body>
+
+<div class="app">
+    <div id="m" class="screen active">
+        <header><h1>Loja ED</h1><p>Cardápio Sempre Online</p></header>
+        <div class="content" id="menu-box"></div>
+        <div class="cart-float" onclick="go('c')">🛒 Ver Pedido (<span id="count">0</span>)</div>
+    </div>
+
+    <div id="d" class="screen">
+        <button class="btn btn-s" onclick="go('m')">← Voltar</button>
+        <img id="d-img" class="big-img">
+        <h2 id="d-title"></h2>
+        <h3 id="d-price" style="color:var(--g)"></h3>
+        <p>Quantidade (1 a 6):</p>
+        <select id="qty" style="width:100%; padding:10px; border-radius:10px; border:2px solid var(--p);">
+            <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option>
+        </select>
+        <button class="btn btn-p" onclick="add()">Adicionar ao Carrinho</button>
+    </div>
+
+    <div id="c" class="screen">
+        <h2>Seu Pedido</h2>
+        <div id="cart-list"></div>
+        <hr>
+        <h2 style="text-align:right">Total: R$ <span id="total">0,00</span></h2>
+        <button class="btn btn-p" style="background:var(--g)" onclick="alert('Pedido Concluído!')">Confirmar Pedido</button>
+        <button class="btn btn-s" onclick="go('m')">Adicionar Mais</button>
+        <button class="btn btn-s" style="color:red" onclick="clearCart()">Limpar Tudo</button>
+    </div>
+</div>
+
+<script>
+    const items = [
+        { id: 1, n: 'Coxinha', p: 8.00, img: 'https://images.unsplash.com/photo-1626074353765-517a681e40be?w=400' },
+        { id: 2, n: 'Brownie', p: 7.00, img: 'https://images.unsplash.com/photo-1564355808539-22fda35bed7e?w=400' },
+        { id: 3, n: 'Dudu Artesanal', p: 6.00, img: 'https://images.unsplash.com/photo-1505394033343-43adc3844837?w=400' },
+        { id: 4, n: 'Bolo de Laranja', p: 9.00, img: 'https://images.unsplash.com/photo-1589412140416-86d750c8227e?w=400' },
+        { id: 5, n: 'Bolo de Chocolate', p: 9.00, img: 'https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=400' },
+        { id: 6, n: 'Sorvete Especial', p: 6.50, img: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=400' }
+    ];
+
+    let cart = JSON.parse(localStorage.getItem('loja_ed_cart')) || [];
+    let current = null;
+
+    function renderMenu() {
+        const box = document.getElementById('menu-box');
+        items.forEach(i => {
+            box.innerHTML += `
+                <div class="card" onclick="openItem(${i.id})">
+                    <img src="${i.img}">
+                    <div class="card-info"><h3>${i.n}</h3><p>R$ ${i.p.toFixed(2)}</p></div>
+                </div>`;
+        });
+        updateBadge();
+    }
+
+    function go(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        if(id === 'c') renderCart();
+    }
+
+    function openItem(id) {
+        current = items.find(i => i.id === id);
+        document.getElementById('d-img').src = current.img;
+        document.getElementById('d-title').innerText = current.n;
+        document.getElementById('d-price').innerText = `R$ ${current.p.toFixed(2)}`;
+        go('d');
+    }
+
+    function add() {
+        const q = parseInt(document.getElementById('qty').value);
+        const has = cart.find(i => i.id === current.id);
+        if(has) has.q = Math.min(has.q + q, 6); else cart.push({...current, q});
+        localStorage.setItem('loja_ed_cart', JSON.stringify(cart));
+        updateBadge();
+        go('m');
+    }
+
+    function updateBadge() {
+        document.getElementById('count').innerText = cart.reduce((a,b) => a + b.q, 0);
+    }
+
+    function renderCart() {
+        const list = document.getElementById('cart-list');
+        let t = 0;
+        list.innerHTML = cart.length ? '' : 'Vazio';
+        cart.forEach(i => {
+            t += i.p * i.q;
+            list.innerHTML += `<div style="display:flex; justify-content:space-between; padding:10px 0;">
+                <span>${i.q}x ${i.n}</span><b>R$ ${(i.p*i.q).toFixed(2)}</b>
+            </div>`;
+        });
+        document.getElementById('total').innerText = t.toFixed(2);
+    }
+
+    function clearCart() { cart = []; localStorage.removeItem('loja_ed_cart'); updateBadge(); go('m'); }
+
+    renderMenu();
+</script>
+</body>
+</html>
